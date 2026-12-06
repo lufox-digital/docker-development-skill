@@ -6,7 +6,7 @@ description: "Use when YOU (the AI agent) are running on Windows OUTSIDE WSL (Gi
 license: "(MIT AND CC-BY-SA-4.0)"
 compatibility: "Windows host with Docker Desktop using the WSL2 backend."
 metadata:
-  version: "1.21.0"
+  version: "1.21.1"
   repository: "https://github.com/lufox-digital/docker-development-skill"
   author: "Lufox Digital GmbH"
 allowed-tools:
