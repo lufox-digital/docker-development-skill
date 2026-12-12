@@ -5,8 +5,8 @@ name: Skill Tests
 
 # Runs this repo's behavioural tests (tests/*.sh) via the skill-repo-skill
 # reusable. The other workflows validate structure, lint and security; none of
-# them executes check-plugin-version.sh or the pre-push hook. Not part of the
-# central skill template, so it carries its own notice.
+# them executes check-allowed-tools.sh. Not part of the central skill
+# template, so it carries its own notice.
 
 on:
   push:

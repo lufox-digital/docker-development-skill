@@ -23,15 +23,9 @@
 │   ├── SKILL.md                        # Skill definition
 │   └── references/
 │       └── diagnosis-and-fix.md        # wrong-bind-mount diagnosis + fix
-├── Build/
-│   ├── Scripts/
-│   │   └── check-plugin-version.sh     # Version validation script
-│   └── hooks/
-│       └── pre-push                    # Git pre-push hook
 ├── evals/
 │   └── evals.json                      # Evaluation definitions
 ├── tests/
-│   ├── check-plugin-version.sh         # Behavioural tests for Build/
 │   └── check-allowed-tools.sh          # allowed-tools stay read-only
 ├── .github/workflows/                  # CI workflows
 ├── composer.json                       # PHP package metadata
@@ -47,8 +41,6 @@
 ## Commands
 
 - `bash scripts/verify-harness.sh --format=text --status` — check harness maturity level
-- `bash Build/Scripts/check-plugin-version.sh` — validate plugin version consistency
-- `bash tests/check-plugin-version.sh` — run the behavioural tests (offline; see README "Tests")
 - `bash tests/check-allowed-tools.sh` — check that every `allowed-tools` entry in `skills/*/SKILL.md` is read-only
 - `EVALS_BASE_FILE=<copy of main's evals/evals.json> bash <skill-repo skill directory>/scripts/validate-evals.sh evals/evals.json` — validate `evals/evals.json` as CI's Eval Validation does. Assertions are graded as case-insensitive POSIX ERE with `grep -qiE`, line by line, not Python `re`; a new or changed eval needs `samples` (one passing, at least one failing). The rules are in the `skill-repo` skill, `references/materialization-contract.md`
 
