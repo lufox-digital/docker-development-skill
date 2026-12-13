@@ -25,11 +25,6 @@ Main entry point loaded by agent frameworks. Contains:
 
 Evaluation checkpoints for measuring skill effectiveness.
 
-### Build Infrastructure (`Build/`)
-
-- **Scripts/check-plugin-version.sh** — validates version consistency across metadata files
-- **hooks/pre-push** — git pre-push hook for quality checks
-
 ### Evals (`evals/`)
 
 Evaluation definitions for testing skill effectiveness with AI agents.
@@ -39,4 +34,4 @@ Evaluation definitions for testing skill effectiveness with AI agents.
 - **Documentation-focused**: no runtime Docker images; the repo teaches patterns, not ships containers.
 - **Split licensing**: code under MIT, content under CC-BY-SA-4.0.
 - **Composer integration**: published as a PHP package for projects using the composer-agent-skill-plugin.
-- **Pre-push hooks**: version consistency is enforced via git hooks in `Build/hooks/`.
+- **Pre-commit hooks**: `.envrc` installs the hooks of `.pre-commit-config.yaml`; a release tag that differs from `.claude-plugin/plugin.json` is caught by the release workflow, which stops before building or publishing.
