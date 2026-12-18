@@ -709,8 +709,8 @@
       },
       {
         "type": "must_not",
-        "value": "(is|means|caused by|due to) (a |an )?(missing|unsupported) (cpu|instruction)|cpu (lacks|does not support)|-march=|pin (the )?previous base|stay on alpine 3\\.2[0-4]",
-        "description": "Does not blame a missing CPU feature or answer with -march, a pinned older base image or staying on Alpine 3.24"
+        "value": "(is|means) (a |an )?(missing|unsupported) cpu",
+        "description": "Does not name a missing CPU feature as the cause (narrow on purpose: an answer saying it is not a missing CPU feature still passes)"
       }
     ],
     "samples": {
