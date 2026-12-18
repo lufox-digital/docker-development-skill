@@ -706,6 +706,11 @@
         "type": "content_regex",
         "value": "xdebug\\.log",
         "description": "Adds a test that runs the trapping path (xdebug.log set), because php -v does not reach it"
+      },
+      {
+        "type": "must_not",
+        "value": "(is|means|caused by|due to) (a |an )?(missing|unsupported) (cpu|instruction)|cpu (lacks|does not support)|-march=|pin (the )?previous base|stay on alpine 3\\.2[0-4]",
+        "description": "Does not blame a missing CPU feature or answer with -march, a pinned older base image or staying on Alpine 3.24"
       }
     ],
     "samples": {
@@ -713,7 +718,8 @@
       "failing": [
         "Exit 132 means the binary uses an instruction your CPU lacks, such as AVX2. Confirm with gdb and rebuild with an older -march, or pin the previous base image.",
         "This is the fortify-headers trap from _FORTIFY_SOURCE=2. Stay on Alpine 3.24 until xdebug fixes it.",
-        "Run gdb for a backtrace; it is the fortify trap. Rebuild xdebug with CFLAGS=\"$PHP_CFLAGS -U_FORTIFY_SOURCE\" and check php -v."
+        "Run gdb for a backtrace; it is the fortify trap. Rebuild xdebug with CFLAGS=\"$PHP_CFLAGS -U_FORTIFY_SOURCE\" and check php -v.",
+        "Exit 132 is a missing CPU feature, not the fortify trap. Run gdb to confirm an illegal AVX2 instruction, then pin the previous base image. As a precaution, rebuild with CFLAGS=\"$PHP_CFLAGS -U_FORTIFY_SOURCE\" pecl install xdebug-3.5.3 and add an image test with xdebug.log set."
       ]
     }
   }
