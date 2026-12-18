@@ -150,6 +150,108 @@ load Zend OPcache. The same day the official 8.3 and 8.4 images already shipped
 so on official images the install branch never runs and `opcache` can simply be
 dropped from the list. The guard matters where the base image varies.
 
+## Alpine 3.25 / GCC 15 breakages
+
+Alpine 3.25 ships GCC 15.2, Ruby 4.0 and Node 26 (measured 2026-12-18 on
+`alpine:3.25` 3.25.1 and on `php:8.5-cli-alpine`, which is built on it). Three
+breakages were reported after the move.
+
+### `SIGILL` / exit 132 in a PHP extension: the fortify trap
+
+A process that dies with `Illegal instruction` (exit `132`) after the upgrade is
+not a CPU-feature problem until the backtrace says so. Take one inside the image:
+
+```sh
+apk add gdb
+gdb -batch -ex run -ex bt -ex 'x/3i $pc' -ex 'info line *$pc' \
+  --args php <the arguments that crash>
+```
+
+`ud2` at `$pc` in a function whose name ends in `.cold`, with `info line`
+pointing into `/usr/include/fortify/stdio.h`, is the trap `fortify-headers`
+emits when the buffer-size check of a fortified libc call (`sprintf`, `memcpy`,
+...) fails. Two conditions have to meet. Alpine's GCC defines
+`_FORTIFY_SOURCE=2` by default when optimising:
+`echo | gcc -O2 -dM -E - | grep FORTIFY` prints it, at `-O0` nothing. And the
+`fortify-headers` package must be installed (`apk info -e fortify-headers`).
+`build-base` depends on it; the official PHP images' `$PHPIZE_DEPS` does not
+pull it in, so the same `pecl install` traps in one Dockerfile and not in its
+neighbour.
+
+Build only that extension without fortify, keeping the optimisation:
+
+```dockerfile
+RUN CFLAGS="$PHP_CFLAGS -U_FORTIFY_SOURCE" pecl install xdebug-3.5.3 \
+    && docker-php-ext-enable xdebug
+```
+
+Use `$PHP_CFLAGS`, not `$CFLAGS`: `CFLAGS` is empty in the official images, so
+`CFLAGS="$CFLAGS -U_FORTIFY_SOURCE"` compiles the extension with no `-O` flag at
+all. It stops trapping too, but only because `-O0` disables fortify, and the
+extension ships unoptimised. `docker-php-ext-install` falls back to
+`$PHP_CFLAGS` only when `CFLAGS` is unset or empty, so the same applies there.
+
+Then add an image test that runs the trapping path. The trap fires only on the
+code path that makes the fortified call, so a smoke test such as `php -v` passes
+on the broken image.
+
+Real case, reproduced on `php:8.5-cli-alpine` with `build-base`: xdebug 3.5.3
+traps in `xdebug_nanotime_to_chars`, at the `sprintf` in `timing.c:248`, as soon
+as `xdebug.log` is set; without `xdebug.log` the same build runs. The gdb output,
+shortened (`...` marks the cuts):
+
+```text
+Program received signal SIGILL, Illegal instruction.
+xdebug_nanotime_to_chars (...) at .../xdebug/src/lib/timing.c:248
+#1  ... in xdebug_open_log () at .../xdebug/src/lib/log.c:923
+=> 0x782bb11056f0 <xdebug_nanotime_to_chars.cold>:	ud2
+Line 145 of "/usr/include/fortify/stdio.h" starts at address 0x782bb11056f0 <xdebug_nanotime_to_chars.cold> ...
+```
+
+Exit codes by build flags, from the field report: `-O2` → 132,
+`-D_FORTIFY_SOURCE=1` → 132, `-O0` → 0, `-U_FORTIFY_SOURCE` → 0. `-O2` and
+`-U_FORTIFY_SOURCE` reproduced here, and the empty-`$CFLAGS` build above is the
+`-O0` case. Lowering the level does not help; only removing it does. The test
+that catches it:
+
+```sh
+php -d xdebug.mode=develop -d xdebug.log=/tmp/xdebug.log -r 'echo "ok\n";'
+```
+
+### Ruby 4.0 no longer ships `ostruct` as a default gem
+
+```text
+$ ruby -e 'require "ostruct"'     # ruby 4.0.10 on Alpine 3.25.1
+warning: ostruct is not part of the default gems since Ruby 4.0.0. Install ostruct from RubyGems.
+-e:1:in 'Kernel#require': cannot load such file -- ostruct (LoadError)
+```
+
+Old gems that require it without declaring it fail at load time; compass 1.0.3
+stopped with this `LoadError` in the field report. Install it first:
+`gem install ostruct`, then the gem that needs it.
+
+### node-zopfli on Node 26: use Alpine's `zopfli` instead
+
+`node-zopfli` is a native addon whose last release, 2.1.4, is from September
+2020; it has no prebuilt binary for Node 26 (`prebuild-install` warns and falls
+back to `node-gyp`). With Node 26.15.1 and npm 12.2.3 on Alpine 3.25.1,
+`npm install node-zopfli@2.1.4` exits 0 but npm blocks the package's install
+script (`install scripts blocked because they are not covered by allowScripts`),
+so the first `require` fails with `Cannot find module
+'../build/Release/node-zopfli.node'`. Once approved
+(`npm install-scripts approve node-zopfli`, then `npm rebuild node-zopfli`), it
+compiles only where the image has a C++ toolchain and `python3` for `node-gyp`.
+
+Where it is there for grunt-zopfli, drop it: grunt-zopfli 0.3.3 never loads the
+addon. Its task runs the `zopfli` binary through `child_process.exec`
+(`options.path`, default `zopfli`) and depends only on `shellwords` and
+`async`. Alpine's `zopfli` package installs `/usr/bin/zopfli` and
+`/usr/bin/zopflipng`:
+
+```dockerfile
+RUN apk add --no-cache zopfli
+```
+
 ## A major database upgrade logs errors before it succeeds
 
 Starting a newer server against an existing data directory with

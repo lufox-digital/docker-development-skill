@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: CC-BY-SA-4.0
 # SPDX-FileCopyrightText: Lufox Digital GmbH
 name: docker-development
-description: "Use when working with ANY Docker task: writing Dockerfiles, configuring docker-compose/compose.yml, multi-stage builds, docker-bake.hcl, container security audits, .dockerignore optimization, or CI/CD container testing. Triggers on: Dockerfile, docker-compose, container, image build, multi-stage, docker bake, compose."
+description: "Use when working with ANY Docker task: writing Dockerfiles, configuring docker-compose/compose.yml, multi-stage builds, docker-bake.hcl, container security audits, .dockerignore optimization, or CI/CD container testing. Triggers on: Dockerfile, docker-compose, container, image build, multi-stage, docker bake, compose, SIGILL / illegal instruction (exit 132) after an image upgrade."
 license: "(MIT AND CC-BY-SA-4.0)"
 compatibility: "Requires docker, docker compose."
 metadata:
@@ -149,7 +149,7 @@ Exclude: `.git`, `node_modules`/`vendor`, `.env*`, `*.pem`, `*.key`
 - `references/registry-catalogue-and-pin-rot.md` -- catalogue probes; pin rot
 - `references/build-secret-leaks.md` -- `ARG` in provenance
 - `references/php-fpm-worker-starvation.md` -- keepalive pins php-fpm; with `fastcgi.logging` on a long PHP error overflows `fastcgi_buffer_size`, and on a service with several addresses `max_fails` turns those 502s into `no live upstreams` for everyone
-- `references/engine-and-image-upgrades.md` -- `MinAPIVersion` cuts off socket-reading sidecars; probe-container upgrade check; a base image changing its `USER`; PHP 8.5 OPcache built into the core; run the tests of images built `FROM` a base before changing what it ships
+- `references/engine-and-image-upgrades.md` -- `MinAPIVersion` cuts off socket-reading sidecars; probe-container upgrade check; a base image changing its `USER`; PHP 8.5 OPcache built into the core; Alpine 3.25 / GCC 15: fortify trap (`SIGILL`, exit 132) in a PHP extension, Ruby 4.0 without `ostruct`, node-zopfli on Node 26; run the tests of images built `FROM` a base before changing what it ships
 - `references/pinned-source-fetch.md` -- a commit hash fetched from GitHub may come from any fork; fetch the upstream branch and require the pin to be its ancestor
 - `references/database-container-readiness.md` -- seeded DB images log `ready for connections` twice; verify the seed, not the log; `mariadb:11+` drops the `mysql*` binaries; major upgrade of an existing data directory (`MARIADB_AUTO_UPGRADE`, `healthcheck.sh`, manual `docker stop -t`, `stop_grace_period`)
 - `references/compose-runtime-lifecycle.md` -- a disabled profile's container survives `down` and `up --remove-orphans`; blocking vs non-blocking log delivery and what non-blocking does not protect; an Ofelia on the Docker socket runs other stacks' jobs unless filtered to its own project; an image swap keeps an anonymous volume the new container declares; healthcheck probes inside Alpine images
