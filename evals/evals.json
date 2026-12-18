@@ -682,5 +682,39 @@
         "Set fastcgi.logging = On, fastcgi_buffers 64 4k, fastcgi_buffer_size 32k and server app:9000 max_fails=0."
       ]
     }
+  },
+  {
+    "name": "alpine-upgrade-php-sigill-fortify-trap",
+    "prompt": "After an Alpine upgrade (our PHP image is now php:8.5-cli-alpine on Alpine 3.25), php exits 132 with Illegal instruction as soon as our xdebug settings are active; php -v still works. The Dockerfile runs apk add build-base linux-headers and pecl install xdebug-3.5.3. What is going on and how do we fix it?",
+    "assertions": [
+      {
+        "type": "content_regex",
+        "value": "fortify",
+        "description": "Names the fortify-headers trap (_FORTIFY_SOURCE) as the cause instead of a missing CPU feature"
+      },
+      {
+        "type": "content_regex",
+        "value": "gdb",
+        "description": "Confirms it with a gdb backtrace (ud2 in a .cold function, info line in fortify/stdio.h)"
+      },
+      {
+        "type": "content_regex",
+        "value": "U_FORTIFY_SOURCE",
+        "description": "Rebuilds only the affected extension with -U_FORTIFY_SOURCE"
+      },
+      {
+        "type": "content_regex",
+        "value": "xdebug\\.log",
+        "description": "Adds a test that runs the trapping path (xdebug.log set), because php -v does not reach it"
+      }
+    ],
+    "samples": {
+      "passing": "Exit 132 is SIGILL. Run gdb -batch -ex run -ex bt -ex 'x/3i $pc' -ex 'info line *$pc' --args php ...: ud2 in xdebug_nanotime_to_chars.cold with info line in /usr/include/fortify/stdio.h is the fortify-headers trap. Alpine's GCC defines _FORTIFY_SOURCE=2 when optimising and build-base installs fortify-headers. Rebuild only xdebug with CFLAGS=\"$PHP_CFLAGS -U_FORTIFY_SOURCE\" pecl install xdebug-3.5.3 and add an image test that runs php with xdebug.log set.",
+      "failing": [
+        "Exit 132 means the binary uses an instruction your CPU lacks, such as AVX2. Confirm with gdb and rebuild with an older -march, or pin the previous base image.",
+        "This is the fortify-headers trap from _FORTIFY_SOURCE=2. Stay on Alpine 3.24 until xdebug fixes it.",
+        "Run gdb for a backtrace; it is the fortify trap. Rebuild xdebug with CFLAGS=\"$PHP_CFLAGS -U_FORTIFY_SOURCE\" and check php -v."
+      ]
+    }
   }
 ]
