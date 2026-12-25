@@ -267,11 +267,13 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=600s --start-interval=2s 
   named port: Go's `net.Listen` accepts `:http`, a request URL does not.
 - **Use an HTTP client that ignores the proxy variables**, for the reason above.
 - **Set the start period to the slowest start, not to the usual one.** Failed
-  probes count only after it. A successful probe ends the `starting` state at
-  once, so a long period delays nothing.
+  probes before the first success count only after it. A successful probe ends
+  the `starting` state at once, so a long period does not delay a good start.
+  It does delay the report of a service that never starts: that container stays
+  `starting` for the whole period.
 - **`--start-interval` makes a fast start visible sooner.** It needs Docker
   Engine 25 or later; the default is 5 seconds.
 
-The Traefik Docker provider also skips a container that is still `starting`. A
+By default the Traefik Docker provider also skips a container that is still `starting`. A
 service that opens its port only after a long first load gets no requests before
 it can answer them, and no route during that time either.
