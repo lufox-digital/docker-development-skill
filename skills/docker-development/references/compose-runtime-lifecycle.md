@@ -263,7 +263,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=600s --start-interval=2s 
 ```
 
 - **Build the URL from the listen address of the service.** Replace an empty or
-  unspecified host (`:8080`, `0.0.0.0`, `[::]`) with `127.0.0.1`, and resolve a
+  unspecified host (`:8080`, `0.0.0.0`, `[::]`) with `127.0.0.1`, or with `::1`
+  when the service listens on IPv6 only, and resolve a
   named port: Go's `net.Listen` accepts `:http`, a request URL does not.
 - **Use an HTTP client that ignores the proxy variables**, for the reason above.
 - **Set the start period to the slowest start, not to the usual one.** Failed
