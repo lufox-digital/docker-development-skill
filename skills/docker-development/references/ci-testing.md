@@ -636,3 +636,56 @@ as earlier ones end.
 Whoever hands such a test to someone else, an agent included, writes the limits
 and "local container only" into the task. A task that says only "try a fork
 burst" sets no limit.
+
+## Pattern 16: A stand-in for a foreign API carries the real host name, in a network without a way out
+
+### Problem
+
+A test sets the address of an API through a variable or an option, so that the
+client talks to a local stand-in. When the option does not take effect, the
+client uses its built-in address, and the test talks to the real service. The
+test can still pass, because an error answer from the real service looks like a
+case of the test. Seen on 2026-12-26: an override failed without a message, and
+two requests with an invented token reached a production system.
+
+### Fix
+
+Leave the address in the client as it is. Give the stand-in the real host name
+as a network alias, and put both containers into an `--internal` network, which
+has no route to the outside:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+work=$(mktemp -d)
+trap 'docker rm -f standin; docker network rm standin-net; rm -rf "$work"' EXIT
+mkdir "$work/v1" && echo '{"ok":true}' > "$work/v1/status"
+docker network create --internal standin-net
+
+# the control comes first: no client starts in a network that has a way out
+if docker run --rm --network standin-net alpine:3 wget -qO /dev/null -T 5 http://1.1.1.1/; then
+  echo "the network has a way out" >&2; exit 1
+fi
+
+docker run -d --name standin --network standin-net --network-alias api.example.com \
+  -v "$work:/srv:ro" -w /srv python:3-alpine python3 -m http.server 80
+for i in $(seq 1 30); do
+  docker exec standin wget -qO /dev/null http://127.0.0.1/ && break
+  [ "$i" -lt 30 ] || { docker logs standin; echo "the stand-in did not start" >&2; exit 1; }
+  sleep 1
+done
+
+docker run --rm --network standin-net alpine:3 wget -qO- -T 5 http://api.example.com/v1/status
+```
+
+The control prints `can't connect to remote host (1.1.1.1): Network unreachable`,
+and the client prints `{"ok":true}`. Without `--internal` the script stops at the
+control with exit code 1.
+
+- For `https://` the stand-in needs a certificate for that name from a
+  throwaway CA, and the client has to trust this CA. Go programs such as
+  Terraform read it from `SSL_CERT_FILE`.
+- A name without a stand-in does not resolve in this network, so a forgotten
+  second API shows up as an error.
+- A port published with `-p` does not work on an internal network. Run the
+  client in the same network instead.
