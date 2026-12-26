@@ -562,3 +562,77 @@ done
 
 Equal sums mean the same resolved packages. Measured on a TYPO3 application
 image: identical, 134 packages on both sides.
+
+## Pattern 15: Hostile test code runs with a process, a memory and a time limit
+
+A test that attacks an isolation (fork bursts, `SIGSTOP`, memory growth) uses the
+kernel of the machine it runs on. By default Docker sets no memory limit, and
+the process limit it leaves in place is far too high to help. In one such run
+about 69,000 processes left the host unable to start any other process for a
+minute, and unrelated jobs failed with `Cannot fork`.
+
+Run such code only in a local container, never on a shared CI runner, and always
+with the three limits. Both scripts of this pattern lie in `attack/`:
+`limit-check.sh` is harmless and shows that the process and the memory limit are
+set, `attack.sh` is the hostile test. Run `limit-check.sh` first, and
+`attack.sh` only after it showed both limits.
+
+`limit-check.sh` starts up to 300 processes that end after three seconds:
+
+```sh
+i=0
+report() {
+    read -r now < /sys/fs/cgroup/pids.current
+    read -r max < /sys/fs/cgroup/pids.max
+    read -r mem < /sys/fs/cgroup/memory.max
+    echo "started $i, running $now, limit $max, memory $mem"
+}
+trap report EXIT
+while [ "$i" -lt 300 ]; do
+    sleep 3 &
+    i=$((i + 1))
+done
+```
+
+Run either script with this block. Set `SCRIPT` to its name and `IMAGE` to the
+image under test:
+
+```bash
+IMAGE=alpine:3          # the image under test
+SCRIPT=limit-check.sh   # then: attack.sh
+name="attack-test-$$-$RANDOM"   # its own, because the last step removes it by name
+rc=0
+timeout -k 5 60 docker run --rm --name "$name" \
+  --pids-limit 200 --memory 512m --memory-swap 512m --network none \
+  -v "$PWD/attack:/t:ro" --entrypoint sh "$IMAGE" "/t/$SCRIPT" || rc=$?
+docker rm -f "$name" >/dev/null 2>&1 || true
+echo "exit code $rc"
+```
+
+- `--pids-limit` counts every process and thread in the container, the test's
+  own shell included.
+- `--memory-swap` with the same value as `--memory` allows no swap. Without it
+  the container may use as much swap again.
+- `timeout` ends only the `docker run` client when PID 1 ignores the signal
+  (Pattern 12), so `docker rm -f` has to follow in every case. A script that
+  ignored `TERM` was still running after `timeout -k 5 3` had returned 137;
+  `docker rm -f` ended it.
+
+The proof is `limit 200, memory 536870912` (512 MiB) in the output of
+`limit-check.sh`; `max` instead of a number means no limit. How many processes
+it starts, and its exit code, depend on the shell. Measured with Docker 29.10 on
+cgroup v2:
+
+| Shell and limits | Output | Exit code |
+| --- | --- | --- |
+| busybox `sh`, the three limits | `started 199, running 200, limit 200, memory 536870912`, `can't fork: Resource temporarily unavailable` | 2 |
+| busybox `sh`, none of the three limits | `started 300, running 301, limit 38500, memory max` | 0 |
+| Debian `sh` (dash), the three limits | `started 199, running 200, limit 200, memory 536870912`, `Cannot fork` | 2 |
+| bash, the three limits | `started 300, running 171, limit 200, memory 536870912` (the second number varies), `fork: retry: Resource temporarily unavailable` | 0 |
+
+bash tries a failed fork again, so it gets all 300 started, one after another,
+as earlier ones end.
+
+Whoever hands such a test to someone else, an agent included, writes the limits
+and "local container only" into the task. A task that says only "try a fork
+burst" sets no limit.
