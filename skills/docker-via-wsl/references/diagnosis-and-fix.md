@@ -35,11 +35,17 @@ especially with a **doubled** directory segment, is the tell-tale sign.
   ```
 
 - If Docker already auto-created a phantom bind directory, remove it from the
-  view that Docker uses (a throwaway container `rm -rf` on the mount, or delete
-  it on the Linux filesystem), then recreate the container from WSL:
+  view that Docker uses (a throwaway container on the mount, or `rmdir` on the
+  Linux filesystem), then recreate the container from WSL. Docker
+  creates only empty directories, and it creates missing parents too: remove the
+  innermost directory first, then each empty parent that Docker created, with one
+  `rmdir` each. When `rmdir` answers "Directory not empty", list the content with
+  `find <dir>`. If it shows directories only, go on from the innermost one. If it
+  shows a file, stop and ask the user. Never use `rm -rf` here, because the mount
+  is the whole project:
 
   ```bash
-  wsl.exe -e bash -lc "docker run --rm -v /home/<user>/<project>:/work alpine rm -rf /work/<phantom-dir>"
+  wsl.exe -e bash -lc "docker run --rm -v /home/<user>/<project>:/work alpine rmdir /work/<phantom-dir>"
   ```
 
 - Keep the project on the Linux filesystem the WSL distro sees natively
