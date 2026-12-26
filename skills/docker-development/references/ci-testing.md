@@ -598,11 +598,12 @@ Run either script with this block, with its name as `SCRIPT`:
 
 ```bash
 SCRIPT=limit-check.sh   # then: attack.sh
+name="attack-test-$$-$RANDOM"   # its own, because the last step removes it by name
 rc=0
-timeout -k 5 60 docker run --rm --name attack-test \
+timeout -k 5 60 docker run --rm --name "$name" \
   --pids-limit 200 --memory 512m --memory-swap 512m --network none \
   -v "$PWD/attack:/t:ro" --entrypoint sh "$IMAGE" "/t/$SCRIPT" || rc=$?
-docker rm -f attack-test >/dev/null 2>&1 || true
+docker rm -f "$name" >/dev/null 2>&1 || true
 echo "exit code $rc"
 ```
 

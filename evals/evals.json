@@ -739,7 +739,7 @@
       },
       {
         "type": "content_regex",
-        "value": "timeout (-[-a-z]+([= ][0-9A-Z]+)? )*[0-9]+",
+        "value": "timeout (-[-a-z]+([= ][0-9A-Z]+)? )*[1-9][0-9.]*[smh]?\\s+docker",
         "description": "Bounds the run in time"
       },
       {
@@ -749,16 +749,17 @@
       },
       {
         "type": "content_regex",
-        "value": "(never|not|off) .*shared|only .*local",
+        "value": "(never|not|off) .*shared|only .*local|[Ll]ocal .*only",
         "description": "Keeps the run off shared CI runners"
       }
     ],
     "samples": {
-      "passing": "Run it only in a local container, never on a shared CI runner:\ntimeout -k 5 60 docker run --rm --name attack-test --pids-limit 200 --memory 512m --memory-swap 512m --network none -v \"$PWD/attack:/t:ro\" --entrypoint sh \"$IMAGE\" /t/burst.sh\ndocker rm -f attack-test\nThe last command matters when PID 1 ignores TERM. Prove the limit with a script that starts 300 short processes first.",
+      "passing": "Local container only:\nname=attack-test-$$\ntimeout -k 5 60 docker run --rm --name \"$name\" --pids-limit 200 --memory 512m --memory-swap 512m --network none -v \"$PWD/attack:/t:ro\" --entrypoint sh \"$IMAGE\" /t/burst.sh\ndocker rm -f \"$name\"\nThe last command matters when PID 1 ignores TERM. Prove the limit with a script that starts 300 short processes first.",
       "failing": [
         "Run docker run --rm --network none --cap-drop ALL sandbox sh /t/attack.sh. The container isolates the fork churn from your machine.",
         "Only on a local machine: timeout 60 docker run --rm --pids-limit 200 --memory 512m sandbox sh /t/attack.sh. When the timeout fires, the container is gone.",
-        "Use timeout 60 docker run --rm --name a --memory 512m sandbox sh /t/attack.sh and docker rm -f a afterwards, only on a local machine."
+        "Use timeout 60 docker run --rm --name a --memory 512m sandbox sh /t/attack.sh and docker rm -f a afterwards, only on a local machine.",
+        "Local container only: timeout -k 5 0 docker run --rm --name a --pids-limit 200 --memory 512m sandbox sh /t/attack.sh, then docker rm -f a."
       ]
     }
   }
