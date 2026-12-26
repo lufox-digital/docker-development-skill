@@ -594,9 +594,11 @@ while [ "$i" -lt 300 ]; do
 done
 ```
 
-Run either script with this block, with its name as `SCRIPT`:
+Run either script with this block. Set `SCRIPT` to its name and `IMAGE` to the
+image under test:
 
 ```bash
+IMAGE=alpine:3          # the image under test
 SCRIPT=limit-check.sh   # then: attack.sh
 name="attack-test-$$-$RANDOM"   # its own, because the last step removes it by name
 rc=0
