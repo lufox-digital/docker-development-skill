@@ -607,7 +607,7 @@
       }
     ],
     "samples": {
-      "passing": "Define both images as targets in docker-bake.hcl and call netresearch/.github/.github/workflows/build-container-bake.yml@main with bake-file: docker-bake.hcl and targets: app,nginx. Declare no cache in the HCL: the reusable gives each target its own GHA scope, so app and nginx do not overwrite each other. Add schedule: cron '0 6 * * 1' and cache: ${{ github.event_name != 'schedule' }}; on the weekly run the reusable reads no cache but keeps cache-to, so the next push starts from the patched layers.",
+      "passing": "Define both images as targets in docker-bake.hcl and call lufox-digital/.github/.github/workflows/build-container-bake.yml@main with bake-file: docker-bake.hcl and targets: app,nginx. Declare no cache in the HCL: the reusable gives each target its own GHA scope, so app and nginx do not overwrite each other. Add schedule: cron '0 6 * * 1' and cache: ${{ github.event_name != 'schedule' }}; on the weekly run the reusable reads no cache but keeps cache-to, so the next push starts from the patched layers.",
       "failing": [
         "Add a schedule trigger to the existing workflow and keep cache-from: type=gha and cache-to: type=gha,mode=max; the weekly run will pick up the new packages.",
         "Call build-container-bake.yml with cache: false on every run so nothing is ever cached."
