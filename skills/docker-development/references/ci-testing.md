@@ -657,30 +657,37 @@ has no route to the outside:
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
+name="standin-$$-$RANDOM"   # its own, because the cleanup removes by name
 work=$(mktemp -d)
-trap 'docker rm -f standin; docker network rm standin-net; rm -rf "$work"' EXIT
+cleanup() {
+  docker rm -f "$name" || true
+  docker network rm "$name" || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
 mkdir "$work/v1" && echo '{"ok":true}' > "$work/v1/status"
-docker network create --internal standin-net
+docker network create --internal "$name"
 
 # the control comes first: no client starts in a network that has a way out
-if docker run --rm --network standin-net alpine:3 wget -qO /dev/null -T 5 http://1.1.1.1/; then
+if [ "$(docker network inspect -f '{{.Internal}}' "$name")" != true ]; then
   echo "the network has a way out" >&2; exit 1
 fi
 
-docker run -d --name standin --network standin-net --network-alias api.example.com \
+docker run -d --name "$name" --network "$name" --network-alias api.example.com \
   -v "$work:/srv:ro" -w /srv python:3-alpine python3 -m http.server 80
 for i in $(seq 1 30); do
-  docker exec standin wget -qO /dev/null http://127.0.0.1/ && break
-  [ "$i" -lt 30 ] || { docker logs standin; echo "the stand-in did not start" >&2; exit 1; }
+  docker exec "$name" wget -qO /dev/null http://127.0.0.1/ && break
+  [ "$i" -lt 30 ] || { docker logs "$name"; echo "the stand-in did not start" >&2; exit 1; }
   sleep 1
 done
 
-docker run --rm --network standin-net alpine:3 wget -qO- -T 5 http://api.example.com/v1/status
+docker run --rm --network "$name" alpine:3 wget -qO- -T 5 http://api.example.com/v1/status
 ```
 
-The control prints `can't connect to remote host (1.1.1.1): Network unreachable`,
-and the client prints `{"ok":true}`. Without `--internal` the script stops at the
-control with exit code 1.
+The client prints `{"ok":true}`. Without `--internal` the script stops at the
+control with exit code 1. The control asks Docker for the state of the network:
+a request to an outside address that fails would prove nothing, because it also
+fails when the image is missing or the address does not answer.
 
 - For `https://` the stand-in needs a certificate for that name from a
   throwaway CA, and the client has to trust this CA. Go programs such as
