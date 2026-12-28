@@ -108,7 +108,7 @@ CI builds go through Bake and `lufox-digital/.github/.github/workflows/build-con
 
 | Anti-pattern | Fix |
 |---|---|
-| `FROM image:latest` | Pin version: `image:1.2.3-alpine` |
+| `FROM image:latest` as a base image | Pin version: `image:1.2.3-alpine` (exception: your own key image, `references/gpg-verification.md`) |
 | No `USER` directive | `adduser` + `USER appuser` |
 | `chmod 777` | Use specific permissions: `chmod 550` |
 | `privileged: true` in compose | Remove or use specific `cap_add` |

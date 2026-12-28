@@ -98,12 +98,18 @@ parallel CI fan-out and break scheduled builds. Keep reviewed public keys in a
 minimal image and consume them via `COPY --from`:
 
 ```dockerfile
-FROM registry.example.com/support/gpg-keys:latest@sha256:<digest> AS release-keys
+FROM registry.example.com/support/gpg-keys:latest AS release-keys
 ```
 
 - Final stage `FROM scratch`: nothing to patch or trust beyond the key files.
-- Tag every published digest immutably (e.g. commit SHA alongside `latest`) so
-  digest pins never reference an untagged manifest.
+- Refer to an image of your own organisation by its tag, not by a digest: a
+  corrected key set then reaches every consumer with its next build that runs
+  with `docker build --pull` (in Bake: `pull = true`). Without it a builder can
+  reuse the copy that it already has. `latest` is right here, because a key set
+  has no versions. The rule against `:latest` and a digest pin are for base images
+  and for images of other organisations.
+- Tag every published digest immutably (e.g. commit SHA alongside `latest`), so
+  that an earlier key set can still be pulled.
 - Key *material* belongs to authoritative origins (e.g.
   `php.net/distributions/php-keyring.gpg`, `nginx.org/keys/*.key`), never to a
   keyserver fetch at build time.
