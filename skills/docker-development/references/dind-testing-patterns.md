@@ -232,6 +232,8 @@ Running container-based test suites locally — Molecule with `geerlingguy` syst
 df -h $(docker info -f '{{.DockerRootDir}}')
 ```
 
+**Before `molecule test` or `molecule destroy`**, run `docker ps -a`. Both commands remove containers by the name of the platform in `molecule.yml`, so the container of another run with the same name goes too. When the list shows one with this name that you did not start, ask first.
+
 **After each run**, remove your own run's containers and images immediately — do not defer cleanup to the end of the session, by which point the disk may already be full. Give each run a label and a builder of its own, so that the cleanup leaves the containers, images and build cache of others alone:
 
 ```bash
@@ -245,7 +247,7 @@ docker image prune -af --filter label=run="$RUN"
 docker buildx rm "$RUN"            # deletes the build cache of this run
 ```
 
-Molecule sets no such label and removes containers by the name of the platform in `molecule.yml`, so the container of another run with the same name goes too. When `docker ps -a` shows one that you did not start, ask first. Otherwise run `molecule destroy`, then remove the image that it built: `docker image rm molecule_local/<image>`.
+Molecule sets no such label. After the check of the names, run `molecule destroy`, then remove the image that it built: `docker image rm molecule_local/<image>`.
 
 Without the filter, `docker container prune` removes every stopped container on the host. `docker builder prune -f` empties the build cache of all projects: the next build of each one is slower, and nothing else is lost.
 
