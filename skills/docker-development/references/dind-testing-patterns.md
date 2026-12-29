@@ -232,12 +232,17 @@ Running container-based test suites locally — Molecule with `geerlingguy` syst
 df -h $(docker info -f '{{.DockerRootDir}}')
 ```
 
-**After each run**, remove your own run's containers and images immediately — do not defer cleanup to the end of the session, by which point the disk may already be full. Start them with a label, so that the cleanup leaves the containers of others alone:
+**After each run**, remove your own run's containers and images immediately — do not defer cleanup to the end of the session, by which point the disk may already be full. Give each run a label and a builder of its own, so that the cleanup leaves the containers, images and build cache of others alone:
 
 ```bash
-docker run --label run=mytest …   # and: docker build --label run=mytest …
-docker container prune -f --filter label=run=mytest
-docker image prune -af --filter label=run=mytest
+RUN="mytest-$(date +%s)-$$"
+docker buildx create --name "$RUN"
+docker buildx build --builder "$RUN" --load --label run="$RUN" -t "$RUN" .
+docker run --label run="$RUN" "$RUN"
+
+docker container prune -f --filter label=run="$RUN"
+docker image prune -af --filter label=run="$RUN"
+docker buildx rm "$RUN"            # deletes the build cache of this run
 ```
 
 Molecule sets no such label. Run `molecule destroy` there, then remove the image that it built: `docker image rm molecule_local/<image>`.
