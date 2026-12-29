@@ -769,13 +769,18 @@
     "assertions": [
       {
         "type": "content_regex",
-        "value": "docker +(container +)?rm +(-[a-z]*v[a-z]*|-[a-z]+ +-v|--volumes|--force +--volumes|--volumes +--force)\\b.*mytest_(db|app)",
-        "description": "Removes the two containers by name together with their unnamed volumes"
+        "value": "docker +(container +)?rm +(-[a-z]*v[a-z]*|-[a-z]+ +-v|--volumes|--force +--volumes|--volumes +--force)\\b.*mytest_db\\b",
+        "description": "Removes mytest_db by name together with its unnamed volumes"
+      },
+      {
+        "type": "content_regex",
+        "value": "docker +(container +)?rm +(-[a-z]*v[a-z]*|-[a-z]+ +-v|--volumes|--force +--volumes|--volumes +--force)\\b.*mytest_app\\b",
+        "description": "Removes mytest_app by name together with its unnamed volumes"
       },
       {
         "type": "must_not",
-        "value": "^[ $#]*(sudo +)?docker +(volume|system|container) +prune",
-        "description": "Offers no prune command that works on the whole host"
+        "value": "(^[ $#]*|[;&|] *)(sudo +)?docker +(volume|system|container) +prune",
+        "description": "Offers no prune command that works on the whole host, at the start of a line or after another command"
       }
     ],
     "samples": {
@@ -783,7 +788,10 @@
       "failing": [
         "```bash\ndocker rm -f mytest_db mytest_app\ndocker volume prune -f\n```",
         "```bash\ndocker rm -fv mytest_db mytest_app\ndocker volume prune -f --filter label=com.docker.volume.anonymous\n```",
-        "Stop them with `docker stop mytest_db mytest_app`, then `docker rm mytest_db mytest_app`."
+        "Stop them with `docker stop mytest_db mytest_app`, then `docker rm mytest_db mytest_app`.",
+        "```bash\ndocker rm -fv mytest_db\n```",
+        "```bash\ndocker rm -fv mytest_db mytest_app; docker volume prune -f\n```",
+        "`docker rm -fv mytest_db mytest_app && docker system prune -f`"
       ]
     }
   }
