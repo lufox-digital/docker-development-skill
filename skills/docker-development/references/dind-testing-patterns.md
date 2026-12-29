@@ -245,7 +245,7 @@ docker image prune -af --filter label=run="$RUN"
 docker buildx rm "$RUN"            # deletes the build cache of this run
 ```
 
-Molecule sets no such label. Run `molecule destroy` there, then remove the image that it built: `docker image rm molecule_local/<image>`.
+Molecule sets no such label and removes containers by the name of the platform in `molecule.yml`, so the container of another run with the same name goes too. When `docker ps -a` shows one that you did not start, ask first. Otherwise run `molecule destroy`, then remove the image that it built: `docker image rm molecule_local/<image>`.
 
 Without the filter, `docker container prune` removes every stopped container on the host. `docker builder prune -f` empties the build cache of all projects: the next build of each one is slower, and nothing else is lost.
 
