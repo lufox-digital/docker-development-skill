@@ -232,11 +232,24 @@ Running container-based test suites locally — Molecule with `geerlingguy` syst
 df -h $(docker info -f '{{.DockerRootDir}}')
 ```
 
-**After each run**, prune your own run's artifacts immediately — do not defer cleanup to the end of the session, by which point the disk may already be full:
+**Before `molecule test` or `molecule destroy`**, run `docker ps -a`. Both commands remove containers by the name of the platform in `molecule.yml`, so the container of another run with the same name goes too. When the list shows one with this name that you did not start, ask first.
+
+**After each run**, remove your own run's containers and images immediately — do not defer cleanup to the end of the session, by which point the disk may already be full. Give each run a label and a builder of its own, so that the cleanup leaves the containers, images and build cache of others alone:
 
 ```bash
-docker container prune -f && docker image prune -f && docker builder prune -f
+RUN="mytest-$(date +%s)-$$"
+docker buildx create --name "$RUN"
+docker buildx build --builder "$RUN" --load --label run="$RUN" -t "$RUN" .
+docker run --label run="$RUN" "$RUN"
+
+docker container prune -f --filter label=run="$RUN"
+docker image prune -af --filter label=run="$RUN"
+docker buildx rm "$RUN"            # deletes the build cache of this run
 ```
+
+Molecule sets no such label. After the check of the names, run `molecule destroy`, then remove the image that it built: `docker image rm molecule_local/<image>`.
+
+Without the filter, `docker container prune` removes every stopped container on the host. `docker builder prune -f` empties the build cache of all projects: the next build of each one is slower, and nothing else is lost.
 
 Pruning per-run keeps the working set small and surfaces a real disk problem early, while diagnostic commands can still write output.
 

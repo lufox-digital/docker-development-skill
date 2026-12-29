@@ -25,6 +25,10 @@ allowed-tools:
 
 # Docker Development
 
+**Containers that your task did not start are not yours,** running or stopped. You may read them
+(`docker ps -a`, `docker logs`, `docker inspect`). Ask the person before you stop, restart,
+remove or change one. `docker container prune` removes every stopped container on the host.
+
 ## Core Principles
 
 1. **Minimal** -- Alpine/distroless, multi-stage

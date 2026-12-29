@@ -67,6 +67,11 @@ Equal digests across `:latest` and `:X.Y.Z` mean the release tag *is* latest, so
 waiting for an upstream rebuild is not a plan. A moved `last_updated` means any
 claim resting on staleness has expired and needs re-measuring, not repeating.
 
+When you replace a floating tag of a third-party image with a pin, take the digest of the
+same tag. A digest makes the pull repeatable and says nothing about whether the program
+works. So run the program in that image against the case that caused the change, before the
+pin goes in.
+
 ## In `image:tag@digest` the digest binds and the tag is decoration
 
 Given both, Docker resolves by digest and ignores the tag entirely — a wrong

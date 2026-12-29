@@ -112,6 +112,10 @@ A compose file that mounts a persistent directory (`./data:/var/lib/mysql`) is
 the second case, and a statement about "the published image" that was measured
 in the first case is about a path production never takes.
 
+The same holds for a migration and an installer. Each one acts on the state that it finds:
+an empty or a mounted volume, a new or an existing schema, a cold or a warm cache. Find out
+which state production has, and test in that one before you say anything about it.
+
 ## The client binary differs per image
 
 The examples below call `mariadb`. The official MySQL image ships `mysql`
