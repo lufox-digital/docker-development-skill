@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: CC-BY-SA-4.0
 # SPDX-FileCopyrightText: Lufox Digital GmbH
 name: docker-development
-description: "Use when working with ANY Docker task: writing Dockerfiles, configuring docker-compose/compose.yml, multi-stage builds, docker-bake.hcl, container security audits, .dockerignore optimization, or CI/CD container testing. Triggers on: Dockerfile, docker-compose, container, image build, multi-stage, docker bake, compose, SIGILL / illegal instruction (exit 132) after an image upgrade."
+description: "Use when working with ANY Docker task: writing Dockerfiles, configuring docker-compose/compose.yml, multi-stage builds, docker-bake.hcl, container security audits, .dockerignore optimization, cleaning up containers, volumes and images, or CI/CD container testing. Triggers on: Dockerfile, docker-compose, container, docker run, docker rm, docker prune, throwaway test container, image build, multi-stage, docker bake, compose, SIGILL / illegal instruction (exit 132) after an image upgrade."
 license: "(MIT AND CC-BY-SA-4.0)"
 compatibility: "Requires docker, docker compose."
 metadata:
