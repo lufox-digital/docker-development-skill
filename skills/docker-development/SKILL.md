@@ -25,9 +25,14 @@ allowed-tools:
 
 # Docker Development
 
-**Containers that your task did not start are not yours,** running or stopped. You may read them
-(`docker ps -a`, `docker logs`, `docker inspect`). Ask the person before you stop, restart,
-remove or change one. `docker container prune` removes every stopped container on the host.
+**Containers, volumes, images and networks that your task did not create are not yours,** running or
+stopped, in use or not. You may read them (`docker ps -a`, `docker logs`, `docker inspect`). Ask the
+person before you stop, restart, remove or change one. Clean up by name: `docker rm -fv <container>`
+also removes the unnamed volumes of that container, except after Compose recreated it. Do not run
+`docker container prune`, `docker volume prune` or `docker system prune`: they work on the whole host.
+A label filter does not help: `docker system prune` ignores it for the build cache, and the unnamed
+volumes of your run do not carry its label. Commands for a labelled run:
+`references/dind-testing-patterns.md`.
 
 ## Core Principles
 

@@ -242,14 +242,22 @@ docker buildx create --name "$RUN"
 docker buildx build --builder "$RUN" --load --label run="$RUN" -t "$RUN" .
 docker run --label run="$RUN" "$RUN"
 
-docker container prune -f --filter label=run="$RUN"
+docker ps -aq --filter label=run="$RUN" | xargs -r docker rm -fv
 docker image prune -af --filter label=run="$RUN"
 docker buildx rm "$RUN"            # deletes the build cache of this run
 ```
 
-Molecule sets no such label. After the check of the names, run `molecule destroy`, then remove the image that it built: `docker image rm molecule_local/<image>`.
+`docker rm -v` takes the unnamed volumes of the container along. A container that Compose recreated is an exception: it mounts the old unnamed volume by its name, and `docker rm -v` keeps it without a message. For such a container, list the volumes before the removal, and afterwards remove those that your task created with `docker volume rm <name>`:
 
-Without the filter, `docker container prune` removes every stopped container on the host. `docker builder prune -f` empties the build cache of all projects: the next build of each one is slower, and nothing else is lost.
+```bash
+docker inspect <container> --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}'
+```
+
+Molecule sets no label of your run. After the check of the names, run `molecule destroy`, then remove the image that it built: `docker image rm molecule_local/<image>`. `molecule destroy` keeps unnamed volumes unless the platform in `molecule.yml` has `keep_volumes: false`.
+
+`docker container prune` without a label filter removes every stopped container on the host. With the label of your run it removes only your containers, but it leaves their unnamed volumes behind. Those volumes do not carry the label of the run, so no filter tells them from the volumes of other projects. Do not follow up with `docker volume prune`: it deletes the unnamed volumes of every project that no container uses, also with `--filter label=com.docker.volume.anonymous`, and nothing restores them.
+
+Do not run `docker builder prune` either: it empties the build cache of all projects, and the next build of each one is slower. `docker buildx rm "$RUN"` deletes the cache of your run.
 
 Pruning per-run keeps the working set small and surfaces a real disk problem early, while diagnostic commands can still write output.
 
