@@ -162,10 +162,14 @@ docker volume rm "$VOL"
 ## Related Gotcha: Does a Container See Mounts That the Host Adds Later?
 
 A monitoring or backup container that mounts `/` or `/var` of the host sees a file
-system that is mounted **after** its start only when the bind mount has the propagation
-`rslave` or `rshared`, **and** the mount of the host that holds the source is `shared`.
-systemd makes `/` shared; under WSL 2 it can be `private`, and then `rslave` passes nothing
-on.
+system that is mounted **after** its start only when two things are true:
+
+1. The bind mount of the container passes later mounts on: `rslave` or `rshared`.
+   `slave` and `shared` are enough only if no other mount lies between the source and the
+   new mount point.
+2. On the host, the mount that holds the **new mount point** is `shared`. systemd makes
+   `/` shared; under WSL 2 it can be `private`. A private mount in between, for example an
+   existing `/var/data`, stops everything that is mounted below it.
 
 The default of Docker is `rprivate`, with one exception: Docker sets `rslave` by itself
 when the source is its data directory, a path above it or a path below it. Measured on
@@ -181,16 +185,17 @@ Docker Engine 29.10.2 with the data directory `/var/lib/docker`, with `-v` and w
 | `/etc` | `rprivate` |
 
 So check both before you claim that a container misses a mount, and before you add an
-option or a restart as a workaround. Replace `CONTAINER`, and `/var` with the source path
-on the host:
+option or a restart as a workaround. Replace `CONTAINER`, and `/var/data` with the
+directory where the host adds the mount. If it is mounted already, use its parent
+directory:
 
 ```bash
 docker inspect CONTAINER --format '{{range .Mounts}}{{.Source}} {{.Propagation}}{{println}}{{end}}'
-findmnt -no TARGET,PROPAGATION --target /var
+findmnt -no TARGET,PROPAGATION --target /var/data
 ```
 
-The container sees later mounts only when the first command says `rslave` or `rshared`
-**and** the second one says `shared`.
+The container sees the later mount when the second command says `shared` **and** the first
+one fits point 1.
 
 A test with `unshare` or another mount namespace of your own does not answer this. It
 shows the propagation of that namespace and not the one that Docker chose.
