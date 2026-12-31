@@ -6,7 +6,7 @@ description: "Use when working with ANY Docker task: writing Dockerfiles, config
 license: "(MIT AND CC-BY-SA-4.0)"
 compatibility: "Requires docker, docker compose."
 metadata:
-  version: "1.21.7"
+  version: "1.21.8"
   repository: "https://github.com/lufox-digital/docker-development-skill"
   author: "Lufox Digital GmbH"
 allowed-tools:
