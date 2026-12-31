@@ -72,6 +72,57 @@ same tag. A digest makes the pull repeatable and says nothing about whether the 
 works. So run the program in that image against the case that caused the change, before the
 pin goes in.
 
+## A version tag can keep an old runtime
+
+A publisher does not always rebuild a version tag when the runtime in it (PHP, Node.js) or
+the base system gets a release. The application in the tag is then the newest one, and the
+runtime is an old one. Renovate reports nothing, because neither the tag nor its digest
+changes. Measured
+on 2026-12-31 on a third-party web application: the newest version tag was two weeks old and
+held a PHP release that a newer one had replaced. The publisher's `nightly` tag had the
+same application version with the current PHP.
+
+Compare the runtime before the image goes live, and again after each security release of
+the runtime. For PHP, take the branch (for example `8.5`) from the first command. Another
+runtime has its own list of releases.
+
+```bash
+docker run --rm --network none --entrypoint php <image> -v
+curl -s 'https://www.php.net/releases/index.php?json&version=<branch>' | jq -r .version
+```
+
+When the version tag is behind:
+
+1. Find a tag that the publisher does rebuild. Its `last_updated` moves. Read its digest
+   and pull exactly this digest. Use `<name>@<digest>` in every step from here, because a
+   local copy of the tag can be an older build:
+
+   ```bash
+   docker buildx imagetools inspect <name>:<tag> --format '{{.Manifest.Digest}}'
+   docker pull <name>@<digest>
+   ```
+
+2. Check that this tag is built from the same release of the application and not from the
+   development branch. The same version number is no proof. Run this in each image and
+   compare the two lists. Only libraries may differ. Then run your tests in the new image.
+
+   ```bash
+   docker run --rm --network none --entrypoint sh <image> \
+     -c 'find <directories> -type f -print0 | sort -z | xargs -0 -r sha256sum'
+   ```
+
+   Check that each list names files from every directory. A wrong directory gives an empty
+   list, and two empty lists are equal too.
+
+3. Pin the digest that you compared and tested. Keep the application version as a value of its own next to the
+   pin, because a tag such as `nightly` does not state it.
+4. Treat every new digest of this tag as a new version: repeat step 2, and do not merge it
+   automatically. The tag gets a new digest at each rebuild, so give Renovate a schedule
+   for this line.
+5. Write next to the pin when to go back: at the next version tag with a current runtime.
+
+A check that compares the running runtime with the newest release finds the next gap.
+
 ## In `image:tag@digest` the digest binds and the tag is decoration
 
 Given both, Docker resolves by digest and ignores the tag entirely — a wrong

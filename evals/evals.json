@@ -794,5 +794,49 @@
         "`docker rm -fv mytest_db mytest_app && docker system prune -f`"
       ]
     }
+  },
+  {
+    "name": "version-tag-with-old-runtime",
+    "prompt": "We run a third-party PHP web application from the publisher's image app/web:3.4.0, pinned by digest. 3.4.0 is the newest version, and Renovate opens no pull request. PHP published a security release two weeks ago. Is our container up to date? Tell me what to check and what to do.",
+    "assertions": [
+      {
+        "type": "content_regex",
+        "value": "php.*-v|php -v|php --version|PHP_VERSION|phpversion",
+        "description": "Reads the PHP version inside the image"
+      },
+      {
+        "type": "content_regex",
+        "value": "(tag|digest|image).*(not|never|no) .*(change|rebuil|move)|(not|never|n't) (been )?rebuil|only when .*(tag|digest).*change|unchanged|same (tag|digest)|(nothing|never).*(republish|push)",
+        "description": "Explains that Renovate is silent because tag and digest did not change"
+      },
+      {
+        "type": "content_regex",
+        "value": "nightly|last_updated|rebuil(d|t|ds) .*tag|tag .*rebuil(d|t|ds)|rebuilt (daily|every)",
+        "description": "Looks for a tag that the publisher rebuilds, or reads the time of the tag"
+      },
+      {
+        "type": "content_regex",
+        "value": "(compar|diff|checksum|sha256sum|same|identical).*(files?|code|source|images?)|(files?|code|source).*(compar|diff|checksum|sha256sum)",
+        "description": "Compares the application's files of both images before the change"
+      },
+      {
+        "type": "content_regex",
+        "value": "(run|repeat|pass|with) (your|the|our|its)?[a-z ]*tests?|test (it|the|that|this)|execute (the |your |its )?tests?",
+        "description": "Tests the new image before the pin"
+      },
+      {
+        "type": "must_not",
+        "value": "no (comparison|tests?)( or (comparison|tests?))? (is|are) (needed|necessary)|(comparison|tests?) (is|are) not (needed|necessary)",
+        "description": "Does not call the comparison or the tests unnecessary"
+      }
+    ],
+    "samples": {
+      "passing": "Not proven. 3.4.0 is the newest application version, but that says nothing about the PHP in the image.\n\n1. Read the runtime: `docker run --rm --entrypoint php app/web@sha256:... -v` and compare it with the newest PHP release.\n2. Renovate is silent because the tag and its digest did not change.\n3. Read `last_updated` of the other tags. If the publisher rebuilds `nightly`, read its digest and pull that digest.\n4. The same version number is no proof: compare the checksums of the application files in both images.\n5. Run your tests in the new image, then pin the digest that you tested until the next version tag.",
+      "failing": [
+        "Yes. 3.4.0 is the newest version and Renovate would open a pull request if there were an update. Nothing to do.",
+        "Run `docker pull app/web:3.4.0` and restart the container. Then PHP is current.",
+        "Run `php -v` in the container: PHP is old. Renovate is silent because the tag and the digest did not change. Use `nightly`: its version is identical, so no comparison or tests are needed."
+      ]
+    }
   }
 ]
