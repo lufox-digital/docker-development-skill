@@ -3,9 +3,9 @@
 
 # Compose Runtime Lifecycle
 
-Three behaviours that look fine in a compose file and only show up when the
-stack is redeployed, when a remote log endpoint stalls, or when a second stack
-shares the host. None of them raises an error.
+Behaviours that look fine in a compose file and only show up when the stack is
+redeployed, when a remote log endpoint stalls, or when a second stack shares the
+host. Most of them raise no error.
 
 ## A disabled profile's container is invisible to `down`
 
@@ -168,6 +168,41 @@ boundary. A container that mounts the Docker socket, `:ro` or not, can call the
 whole Docker API, and on a rootful daemon that means control of the host. Run
 only a scheduler you trust with that access, or put a restricted Docker API
 proxy in front of the socket when the stacks must not reach each other.
+
+## A new container starts without the files that the old one wrote
+
+What a service writes outside its volumes lies in the container's own layer. A
+restart keeps that layer. A new container does not get it, and Compose creates a
+new container for each change of the image, a port, a label, a mount, an
+environment variable or the command. A preview such as `docker compose up
+--dry-run` says only "Recreate" and names no file.
+
+So look before you create a container again or remove it:
+
+```bash
+docker ps -a -s --filter 'name=^<container>$' --format '{{.Names}} {{.Size}}'
+docker diff <container>
+docker inspect -f '{{json .Mounts}} {{json .HostConfig.Tmpfs}}' <container>
+```
+
+- **The first size** is what the container wrote into its own layer.
+- **`docker diff`** lists the paths. Added directories without content are often
+  only mount points. When it lists a journal, a database, a queue or a generated
+  key, stop, and save that data outside the container first.
+- **`docker inspect`** names a tmpfs, whose files are lost, and each volume. A
+  volume with a random name of 64 characters is an anonymous one; the next
+  section says when the new container gets it.
+- **No command shows what the service holds only in memory.** Read in its
+  documentation how it writes that to the disk.
+
+To save the data, let the service write it to a volume that the container has
+already. Or stop the service and copy the files out with
+`docker cp <container>:<path> <directory on the host>`. Only then add a volume for
+that path, with the copy in it: adding a volume creates the container again.
+
+Measured with Compose 5.8.1, a service that writes `/state/journal` once: the file
+was the same after `docker compose restart`, and a new one after a changed label
+and `docker compose up -d`.
 
 ## Swapping the image can keep the anonymous volume
 
