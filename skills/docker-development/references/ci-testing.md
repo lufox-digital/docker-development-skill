@@ -736,11 +736,13 @@ With `192.0.2.10` and `198.51.100.0/24` on the list, nginx and Traefik 3.8.3 ans
   so a stand-in with `return 200 "ok";` gave 200 to all three addresses. Let the
   stand-in serve a file.
 - **Remove the certificate resolver from the copy.** In Traefik it can stand in the
-  labels, in a file and in the command arguments (search for `certresolver` in any
-  spelling). Otherwise the copy orders certificates for the real names.
+  labels, in a file, in the command arguments and in environment variables (search for
+  `certresolver` in any case). Otherwise the copy orders certificates for the real names.
 - **A list that reads a header needs that header in the test.** With
   `ipStrategy.depth`, Traefik takes the address from `X-Forwarded-For`, and a request
-  without the header gets 403 from every address.
+  without the header gets 403 from every address. Traefik keeps the header only from
+  an address in `forwardedHeaders.trustedIPs` of the entry point, so add the test
+  addresses there in the copy. nginx does the same with `set_real_ip_from`.
 - **Send requests for every host name and every path that has a rule of its own.**
 
 The test does not show which address the proxy sees in production. A load balancer or

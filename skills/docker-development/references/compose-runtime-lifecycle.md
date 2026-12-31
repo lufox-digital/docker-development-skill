@@ -192,7 +192,8 @@ docker inspect -f '{{json .Mounts}} {{json .HostConfig.Tmpfs}}' <container>
 - **`docker inspect`** names a tmpfs, whose files are lost, and each volume. A
   volume with a random name of 64 characters is an anonymous one. The container
   that Compose creates again gets it, as the next section says. After `docker compose
-  down` or `docker rm`, the new container gets a new and empty one.
+  down` or `docker rm`, the new container gets a new one without the old data. It holds
+  at most what the image has at that path.
 - **No command shows what the service holds only in memory.** Read in its
   documentation how it writes that to the disk.
 
