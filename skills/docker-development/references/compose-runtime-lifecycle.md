@@ -173,9 +173,9 @@ proxy in front of the socket when the stacks must not reach each other.
 
 What a service writes outside its volumes lies in the container's own layer. A
 restart keeps that layer. A new container does not get it, and Compose creates a
-new container for each change of the image, a port, a label, a mount, an
-environment variable or the command. A preview such as `docker compose up
---dry-run` says only "Recreate" and names no file.
+new container for nearly every change of the service: the image, a port, a label,
+a mount, an environment variable, the command or the health check, for example.
+`docker compose up -d --dry-run` then prints "Recreate" and names no file.
 
 So look before you create a container again or remove it:
 
@@ -190,15 +190,24 @@ docker inspect -f '{{json .Mounts}} {{json .HostConfig.Tmpfs}}' <container>
   only mount points. When it lists a journal, a database, a queue or a generated
   key, stop, and save that data outside the container first.
 - **`docker inspect`** names a tmpfs, whose files are lost, and each volume. A
-  volume with a random name of 64 characters is an anonymous one; the next
-  section says when the new container gets it.
+  volume with a random name of 64 characters is an anonymous one. The container
+  that Compose creates again gets it, as the next section says. After `docker compose
+  down` or `docker rm`, the new container gets a new and empty one.
 - **No command shows what the service holds only in memory.** Read in its
   documentation how it writes that to the disk.
 
 To save the data, let the service write it to a volume that the container has
-already. Or stop the service and copy the files out with
-`docker cp <container>:<path> <directory on the host>`. Only then add a volume for
-that path, with the copy in it: adding a volume creates the container again.
+already. Or copy the files out:
+
+1. Note the owner of the files: `docker exec <container> ls -ln <path>`.
+2. Stop the service with `docker compose stop <service>`, never with `down`, which
+   removes the container. Two cases need the copy before the stop: a container
+   started with `--rm` is deleted by the stop, and a tmpfs is empty after it.
+3. Copy with `docker cp <container>:<path> <directory on the host>`. For a tmpfs,
+   use `docker exec <container> tar -c <path> > <file on the host>`.
+4. Only then add a volume for that path, with the copy in it, because adding a volume
+   creates the container again. `docker cp` gives the files to the user who runs it,
+   so set the noted owner again.
 
 Measured with Compose 5.8.1, a service that writes `/state/journal` once: the file
 was the same after `docker compose restart`, and a new one after a changed label

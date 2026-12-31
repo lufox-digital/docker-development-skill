@@ -702,7 +702,7 @@ fails when the image is missing or the address does not answer.
 ### Problem
 
 An allow list (`allow`/`deny` in nginx, `ipAllowList` in Traefik) decides by the
-address of the client. A request from the test computer has one address, so it tests
+source address of the connection, as long as nothing tells the proxy to read a header. A request from the test computer has one address, so it tests
 one entry. The missing address of a monitor or of a second office shows only after
 the rollout.
 
@@ -711,7 +711,10 @@ the rollout.
 Start a local copy of the proxy without published ports. Run the client in the
 network namespace of the proxy, give the loopback interface of that namespace each
 address, and send each request from its address. The routes of the host stay as they
-are.
+are, but only when the copy has a network of its own. Remove `network_mode: host` from
+the copy first, and check that
+`docker inspect -f '{{.HostConfig.NetworkMode}}' <proxy>` does not print `host`.
+Otherwise the loop adds the addresses to the host.
 
 ```bash
 docker run --rm --network container:<proxy> --cap-add NET_ADMIN --entrypoint sh nginx:alpine -c '
@@ -725,14 +728,19 @@ done'
 
 With `192.0.2.10` and `198.51.100.0/24` on the list, nginx and Traefik 3.8.3 answered
 200, 200 and 403. For HTTPS, use port 443 in `--connect-to`, an `https://` address, and
-`-k` when the copy has a self-signed certificate.
+`-k` when the copy has a self-signed certificate. For an IPv6 address, use `/128` and
+`[::1]` as the target.
 
 - **Take one address that is not on the list.** Without a 403 in the result, the test
   shows nothing. In nginx, a `return` in the location answers before `deny` is read,
   so a stand-in with `return 200 "ok";` gave 200 to all three addresses. Let the
   stand-in serve a file.
-- **Remove the certificate resolver from the copy** (`certresolver` in the labels or
-  the file of Traefik). Otherwise the copy orders certificates for the real names.
+- **Remove the certificate resolver from the copy.** In Traefik it can stand in the
+  labels, in a file and in the command arguments (search for `certresolver` in any
+  spelling). Otherwise the copy orders certificates for the real names.
+- **A list that reads a header needs that header in the test.** With
+  `ipStrategy.depth`, Traefik takes the address from `X-Forwarded-For`, and a request
+  without the header gets 403 from every address.
 - **Send requests for every host name and every path that has a rule of its own.**
 
 The test does not show which address the proxy sees in production. A load balancer or
