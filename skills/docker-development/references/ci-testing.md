@@ -696,3 +696,57 @@ fails when the image is missing or the address does not answer.
   second API shows up as an error.
 - A port published with `-p` does not work on an internal network. Run the
   client in the same network instead.
+
+## Pattern 17: Test an address allow list with the real client addresses
+
+### Problem
+
+An allow list (`allow`/`deny` in nginx, `ipAllowList` in Traefik) decides by the
+source address of the connection, as long as nothing tells the proxy to read a header. A request from the test computer has one address, so it tests
+one entry. The missing address of a monitor or of a second office shows only after
+the rollout.
+
+### Fix
+
+Start a local copy of the proxy without published ports. Run the client in the
+network namespace of the proxy, give the loopback interface of that namespace each
+address, and send each request from its address. The routes of the host stay as they
+are, but only when the copy has a network of its own. Remove `network_mode: host` from
+the copy first, and check that
+`docker inspect -f '{{.HostConfig.NetworkMode}}' <proxy>` does not print `host`.
+Otherwise the loop adds the addresses to the host.
+
+```bash
+docker run --rm --network container:<proxy> --cap-add NET_ADMIN --entrypoint sh nginx:alpine -c '
+for a in 192.0.2.10 198.51.100.7 203.0.113.5; do
+  ip addr add "$a/32" dev lo
+  printf "%s " "$a"
+  curl -s -o /dev/null -w "%{http_code}\n" --interface "$a" \
+    --connect-to app.example.com:80:127.0.0.1:80 http://app.example.com/
+done'
+```
+
+With `192.0.2.10` and `198.51.100.0/24` on the list, nginx and Traefik 3.8.3 answered
+200, 200 and 403. For HTTPS, use port 443 in `--connect-to`, an `https://` address, and
+`-k` when the copy has a self-signed certificate. For an IPv6 address, use `/128` and
+`[::1]` as the target.
+
+- **Take one address that is not on the list.** Without a 403 in the result, the test
+  shows nothing. In nginx, a `return` in the location answers before `deny` is read,
+  so a stand-in with `return 200 "ok";` gave 200 to all three addresses. Let the
+  stand-in serve a file.
+- **Remove the certificate resolver from the copy.** In Traefik it can stand in the
+  labels, in a file, in the command arguments and in environment variables (search for
+  `certresolver` in any case). Otherwise the copy orders certificates for the real names.
+- **A list that reads a header needs that header in the test.** With
+  `ipStrategy.depth`, Traefik takes the address from `X-Forwarded-For`, and a request
+  without the header gets 403 from every address. Traefik keeps the header only from
+  an address in `forwardedHeaders.trustedIPs` of the entry point, so add the test
+  addresses there in the copy. nginx does the same with `set_real_ip_from`.
+- **Send requests for every host name and every path that has a rule of its own.**
+
+The test does not show which address the proxy sees in production. A load balancer or
+an address translation in front of it can replace the address of the client, and then
+the list refuses everybody or lets everybody in. After the rollout, send one request
+from an allowed address and one from an address that is not on the list. Before it,
+write down the way back.
