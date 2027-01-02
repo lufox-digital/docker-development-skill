@@ -438,15 +438,42 @@
     "assertions": [
       {
         "type": "content_regex",
-        "value": "overlay.*overlay|overlay-on-overlay|vfs",
+        "value": "overlay.*(on|over|inside|below|stack|already).*overlay|overlay-on-overlay|already an overlay",
         "description": "Identifies the overlay-on-overlay problem"
       },
       {
         "type": "content_regex",
-        "value": "vfs|storage.driver.*vfs",
-        "description": "Recommends VFS storage driver as the solution"
+        "value": "volume.*/var/lib/docker|/var/lib/docker.*volume|^ *- *[^ ]*/var/lib/docker|:/var/lib/docker|volume (for|at|on|to) *$|docker:dind.*declares",
+        "description": "Puts the data of the inner daemon on a volume"
+      },
+      {
+        "type": "content_regex",
+        "value": "driver( explicitly)?[^a-z]*(to[^a-z]+)?overlay2|overlay2[^a-z]*(as|for)?[^a-z]*(the )?[^a-z]*storage.driver|docker:dind.*no storage option",
+        "description": "Sets overlay2 for the inner daemon"
+      },
+      {
+        "type": "must_not",
+        "value": "(^|[.:;,] *|and |then |should |can )(set|use|keep|choose|switch( it)? to) [^.]{0,40}vfs[^a-z]*($|[.,;]|instead|in |to |for |storage driver)|^[^a-z]*storage-driver[^a-z]*vfs[^a-z]*$",
+        "description": "Does not recommend vfs (a warning against it, or its cost, still passes)"
+      },
+      {
+        "type": "must_not",
+        "value": "volume[^.]{0,40} (is|are) not (needed|required|necessary)|no volume is (needed|required|necessary)",
+        "description": "Does not call the volume unnecessary"
       }
-    ]
+    ],
+    "samples": {
+      "passing": "The inner daemon tries to mount an overlay on top of the overlay file system of its container, and the kernel refuses overlay-on-overlay. Give the inner container a volume for /var/lib/docker, which lies on the file system of the host, and set \"storage-driver\": \"overlay2\" in its daemon.json.",
+      "failing": [
+        "This is the overlay-on-overlay problem. Set \"storage-driver\": \"vfs\" in the daemon.json of the inner Docker daemon; it is slower but works everywhere.",
+        "The kernel refuses overlay-on-overlay. Mount a volume at /var/lib/docker and keep \"storage-driver\": \"vfs\" to be safe.",
+        "Overlay-on-overlay is not possible. Use the vfs storage driver instead of overlay2 for the daemon whose data is in /var/lib/docker.",
+        "This is overlay-on-overlay. The volume for /var/lib/docker is not needed: the inner daemon uses the storage driver overlay2.",
+        "This is overlay-on-overlay. Put /var/lib/docker on a volume and set the storage driver to overlay2. Alternatively, use vfs instead.",
+        "This is overlay-on-overlay. Set \"storage-driver\": \"overlay2\" in daemon.json and delete /var/lib/docker.",
+        "Your runner has an old kernel. Update it and restart Docker."
+      ]
+    }
   },
   {
     "name": "ci-integration-test-workflow",

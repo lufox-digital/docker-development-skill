@@ -15,62 +15,70 @@ mount source: "overlay", fstype: overlay, err: invalid argument
 
 This affects any CI job that starts Docker containers from within a Docker container.
 
-## Solution: VFS Storage Driver
+## Solution: overlay2 on a Volume
 
-Configure the **inner** Docker daemon to use the `vfs` storage driver instead of `overlay2`. VFS is slower (it copies full layers instead of using overlays) but works reliably inside containers.
+Give the **inner** Docker daemon a volume for `/var/lib/docker` and set `overlay2`. The volume lies on the file system of the host, so there is no overlay below it. Both parts are needed:
+
+- Without the volume the daemon does not start with `overlay2`.
+- Without `overlay2` a fresh Docker 29 uses the containerd image store. Its data goes to `/var/lib/containerd`, which is outside the volume, and the first `docker run` fails.
 
 ### Molecule + geerlingguy.docker Role
+
+Docker in the instance needs systemd, so start from the platform in [Systemd in Containers](#systemd-in-containers) and add the volume:
+
+```yaml
+# molecule/default/molecule.yml
+driver:
+  name: docker
+platforms:
+  - name: instance
+    # image, command, privileged, cgroupns_mode and tmpfs as in "Systemd in Containers"
+    keep_volumes: false
+    volumes:
+      - /var/lib/docker
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+```
 
 ```yaml
 # molecule/default/prepare.yml
 - name: Prepare
   hosts: all
+  pre_tasks:
+    - name: Load the package lists, which the image does not have
+      ansible.builtin.apt:
+        update_cache: true
+      when: ansible_facts['os_family'] == 'Debian'
   tasks:
-    - name: Install Docker with VFS driver
+    - name: Install Docker with overlay2
       ansible.builtin.include_role:
         name: geerlingguy.docker
       vars:
         docker_daemon_options:
-          storage-driver: vfs
+          storage-driver: overlay2
 ```
 
-### Direct daemon.json Configuration
+`keep_volumes: false` removes the volume together with the instance. Molecule keeps it by default. In a CI job with a `docker:dind` service the volume lies inside the volume of that service. GitLab Runner removes that one with the job. A self-hosted GitHub Actions runner removes the service without its volume, so there each job leaves it behind.
+
+### In an Image for Test Hosts
+
+```dockerfile
+COPY daemon.json /etc/docker/daemon.json
+VOLUME /var/lib/docker
+```
 
 ```json
 {
-  "storage-driver": "vfs"
+  "storage-driver": "overlay2"
 }
 ```
 
-Write this to `/etc/docker/daemon.json` inside the container before starting Docker.
+### The `docker:dind` Service
 
-### GitHub Actions Service Container
+It needs no storage option: the image declares the volume itself. This holds for a service in GitHub Actions and in GitLab CI.
 
-```yaml
-# .github/workflows/test.yml
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    services:
-      dind:
-        image: docker:dind
-        env:
-          DOCKER_OPTS: "--storage-driver=vfs"
-        options: --privileged
-```
+### Not `vfs`
 
-### GitLab CI
-
-```yaml
-test:
-  image: docker:latest
-  services:
-    - name: docker:dind
-      variables:
-        DOCKER_OPTS: "--storage-driver=vfs"
-  variables:
-    DOCKER_HOST: tcp://docker:2376
-```
+`vfs` starts without a volume, but it stores a full copy of the file system for each image layer. Measured with Docker 29.10 in one test host that pulls `prom/prometheus:v3.0.0`, `grafana/grafana:11.3.1` and `grafana/loki:3.3.0`: 5.0 GB written to the disk with `vfs`, 1.1 GB with `overlay2` on a volume (`wbytes` in the `io.stat` of the container). A Molecule pipeline with several test hosts wrote about 74 GB with `vfs` and 18 GB without it. That wears out the SSD of a runner. Use `vfs` only where no volume is possible.
 
 ## Systemd in Containers
 
@@ -207,20 +215,7 @@ jobs:
           MOLECULE_DISTRO: ${{ matrix.distro }}
 ```
 
-With the corresponding Molecule prepare step using VFS:
-
-```yaml
-# molecule/default/prepare.yml
-- name: Prepare
-  hosts: all
-  tasks:
-    - name: Install Docker with VFS driver
-      ansible.builtin.include_role:
-        name: geerlingguy.docker
-      vars:
-        docker_daemon_options:
-          storage-driver: vfs
-```
+The platform comes from [Systemd in Containers](#systemd-in-containers), the volume and the prepare step from [overlay2 on a volume](#solution-overlay2-on-a-volume).
 
 ## Local test runs and disk space
 
@@ -265,7 +260,7 @@ Pruning per-run keeps the working set small and surfaces a real disk problem ear
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `mount: overlay: invalid argument` | Overlay-on-overlay | Set `storage-driver: vfs` |
+| `mount: overlay: invalid argument` | Overlay-on-overlay | Volume for `/var/lib/docker` and `storage-driver: overlay2` |
 | `Cannot connect to Docker daemon` | Docker not started in container | Ensure `--privileged` and daemon is running |
 | `failed to create shim task` | Missing cgroup access | Add `cgroupns_mode: host` and cgroup volume |
 | `System has not been booted with systemd` | systemd not PID 1 | Set `command: /lib/systemd/systemd` |
